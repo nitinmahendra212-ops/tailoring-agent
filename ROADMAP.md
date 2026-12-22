@@ -8,7 +8,7 @@ the order, remembers the conversation, is traced, and is evaluated on scripted c
 ## Foundations
 - [x] 1. Package scaffold (`src/tailoring_agent`, pyproject, ruff, pytest)
 - [x] 2. CI workflow (ruff + pytest on every push)
-- [ ] 3. Order draft and agent state models, required-field logic
+- [x] 3. Order draft and agent state models, required-field logic
 
 ## Tools
 - [ ] 4. Tool protocol and registry: typed inputs/outputs, JSON schemas for function calling, timing and error capture

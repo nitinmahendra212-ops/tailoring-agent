@@ -6,8 +6,8 @@ order parser, boutique matching, price/timeline estimate), waits for human appro
 the order, remembers the conversation, is traced, and is evaluated on scripted conversations.
 
 ## Foundations
-- [ ] 1. Package scaffold (`src/tailoring_agent`, pyproject, ruff, pytest)
-- [ ] 2. CI workflow (ruff + pytest on every push)
+- [x] 1. Package scaffold (`src/tailoring_agent`, pyproject, ruff, pytest)
+- [x] 2. CI workflow (ruff + pytest on every push)
 - [ ] 3. Order draft and agent state models, required-field logic
 
 ## Tools

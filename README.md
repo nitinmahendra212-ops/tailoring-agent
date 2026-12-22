@@ -29,7 +29,8 @@ pytest -q
 ```
 src/tailoring_agent/
   state.py        order draft, agent state, required-field logic
-  tools/          tool protocol + registry and the individual tools
+  tools/base.py   tool protocol and registry
+  tools/pricing.py price and timeline estimator
 tests/            pytest suite, no network or model needed
 ```
 
@@ -39,6 +40,21 @@ tests/            pytest suite, no network or model needed
 An order is ready to quote when it has a garment, a deadline, a location (for boutique matching)
 and a way to get measurements: explicit numbers, "same as last order", or a measurement visit.
 `missing_fields()` returns what is still needed, in the order the agent should ask for it.
+
+## Tools
+
+Each tool has a pydantic input and output model; `ToolRegistry` validates arguments, times the
+call, and returns a `ToolResult` instead of raising, so a failing service shows up in the trace and
+the agent can fall back or apologise rather than crash. `registry.specs()` gives OpenAI-style
+function specs for models that support tool calling.
+
+| Tool | Status | What it does |
+|---|---|---|
+| `estimate_price` | done | price range (INR) and ready-by date from garment rates, alteration items, quantity and boutique load; adds a 25% / 50% rush fee or reports the earliest feasible date |
+| `match_boutique` | planned | speciality, capacity, distance, rating |
+| `parse_order` | planned | order-parser-llm client, rule-based fallback |
+| `check_design` | planned | design-similarity client |
+| `recommend` | planned | fashion-recsys client |
 
 ## Results
 

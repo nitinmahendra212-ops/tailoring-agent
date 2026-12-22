@@ -12,7 +12,7 @@ the order, remembers the conversation, is traced, and is evaluated on scripted c
 
 ## Tools
 - [x] 4. Tool protocol and registry: typed inputs/outputs, JSON schemas for function calling, timing and error capture
-- [ ] 5. Price and timeline estimator: garment base rates, work items, rush fee, boutique load
+- [x] 5. Price and timeline estimator: garment base rates, work items, rush fee, boutique load
 - [ ] 6. Boutique matching stub: speciality, capacity, distance and rating scoring over a JSON catalogue
 - [ ] 7. Order parser tool: HTTP client for order-parser-llm with a rule-based offline fallback
 - [ ] 8. Design similarity tool: HTTP client for design-similarity `check_design` with an offline stub

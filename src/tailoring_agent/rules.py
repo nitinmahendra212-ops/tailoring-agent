@@ -67,7 +67,7 @@ def _alternation(words: list[str]) -> str:
 
 def find_garment(text: str) -> str | None:
     for garment, words in GARMENT_WORDS.items():
-        if re.search(rf"\b(?:{_alternation(words)})\b", text):
+        if re.search(rf"\b(?:{_alternation(words)})(?:e?s)?\b", text):
             return garment
     return None
 

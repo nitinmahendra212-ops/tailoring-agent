@@ -12,7 +12,7 @@ from tailoring_agent.tools.base import ToolError
 
 
 class ServiceClient:
-    """POST JSON or a file to a service and return the decoded JSON body.
+    """Call a JSON service (GET, POST JSON or a file upload) and return the decoded body.
 
     Every failure (connection, timeout, HTTP status, non-JSON body) is raised as ``ToolError`` so
     callers only need one except clause to fall back to an offline implementation.
@@ -30,11 +30,11 @@ class ServiceClient:
         url = os.environ.get(var)
         return cls(url, **kwargs) if url else None
 
-    def _request(self, path: str, **kwargs: Any) -> Any:
+    def _request(self, path: str, method: str = "POST", **kwargs: Any) -> Any:
         last: Exception | None = None
         for _ in range(self.retries + 1):
             try:
-                resp = self._client.post(path, **kwargs)
+                resp = self._client.request(method, path, **kwargs)
             except httpx.TransportError as exc:  # connect errors and timeouts: worth a retry
                 last = exc
                 continue
@@ -48,6 +48,9 @@ class ServiceClient:
             except ValueError as exc:
                 raise ToolError(f"{self.base_url}{path} returned non-JSON body") from exc
         raise ToolError(f"{self.base_url}{path} unavailable: {last}")
+
+    def get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        return self._request(path, method="GET", params=params)
 
     def post_json(self, path: str, payload: dict[str, Any]) -> Any:
         return self._request(path, json=payload)

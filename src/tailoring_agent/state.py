@@ -104,10 +104,13 @@ class AgentState(TypedDict, total=False):
     """Graph state. ``messages`` and ``tool_calls`` are append-only via reducers."""
 
     thread_id: str
+    customer_id: str | None
     messages: Annotated[list[Message], operator.add]
     draft: OrderDraft
     image_path: str | None
     pending_question: str | None
+    pending_field: str | None
+    asked: dict[str, int]
     design_check: dict[str, Any] | None
     recommendations: list[dict[str, Any]]
     boutique: dict[str, Any] | None
@@ -121,10 +124,13 @@ class AgentState(TypedDict, total=False):
 def initial_state(thread_id: str) -> AgentState:
     return AgentState(
         thread_id=thread_id,
+        customer_id=None,
         messages=[],
         draft=OrderDraft(),
         image_path=None,
         pending_question=None,
+        pending_field=None,
+        asked={},
         design_check=None,
         recommendations=[],
         boutique=None,
@@ -134,3 +140,18 @@ def initial_state(thread_id: str) -> AgentState:
         tool_calls=[],
         turns=0,
     )
+
+
+def state_serializer() -> Any:
+    """Checkpoint serializer that allows the draft models stored in the state.
+
+    Newer langgraph-checkpoint versions warn (and will later refuse) when unpacking types that are
+    not listed; older versions do not have the option at all.
+    """
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    allowed = [(__name__, "OrderDraft"), (__name__, "Change")]
+    try:
+        return JsonPlusSerializer(allowed_msgpack_modules=allowed)
+    except TypeError:
+        return JsonPlusSerializer()

@@ -20,6 +20,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from tailoring_agent import slots
+from tailoring_agent.memory import ProfileStore, apply_profile
 from tailoring_agent.state import AgentState, Message, OrderDraft
 from tailoring_agent.tools import ToolRegistry, ToolResult
 from tailoring_agent.tools.boutiques import BoutiqueMatcher, load_catalogue
@@ -52,6 +53,7 @@ class AgentDeps:
     today: Callable[[], date] = date.today
     areas: list[str] | None = field(default_factory=lambda: sorted(load_catalogue().areas))
     place_order: Callable[[AgentState], str] = default_place_order
+    profiles: ProfileStore | None = None
 
 
 def _say(text: str) -> Message:
@@ -123,6 +125,9 @@ def build_graph(deps: AgentDeps | None = None, checkpointer: Any = None) -> Any:
             area = slots.match_area(text, deps.areas)
             if area:
                 draft = draft.merge({"location": area})
+        customer_id = state.get("customer_id")
+        if deps.profiles is not None and customer_id:
+            draft = apply_profile(draft, deps.profiles.get(customer_id))
         return {"draft": draft, "pending_field": None, "pending_question": None, "tool_calls": calls}
 
     def route_parse(state: AgentState) -> Literal["clarify", "design_check", "match"]:
@@ -210,6 +215,8 @@ def build_graph(deps: AgentDeps | None = None, checkpointer: Any = None) -> Any:
         if state.get("approval") != "approved":
             raise ApprovalError("refusing to place an order without approval")
         order_id = deps.place_order(state)
+        if deps.profiles is not None and state.get("customer_id"):
+            deps.profiles.record_order(state["customer_id"], _draft(state), order_id)
         return {"order_id": order_id,
                 "messages": [_say(f"Done! Your order {order_id} is placed with {state['boutique']['name']}.")]}
 

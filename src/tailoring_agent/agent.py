@@ -16,6 +16,7 @@ from langgraph.types import Command
 
 from tailoring_agent.graph import AgentDeps, build_graph
 from tailoring_agent.state import AgentState, initial_state, state_serializer
+from tailoring_agent.tracing import NodeSpan, NullTracer, Stopwatch, Tracer, TurnTrace, run_config
 
 _YES = re.compile(r"^\s*(?:yes|y|yeah|yep|ok(?:ay)?|confirm(?:ed)?|place it|go ahead|haan?|ha|sare|avunu|sari)\s*[.!]*\s*$",
                   re.I)
@@ -45,9 +46,10 @@ class TurnResult:
 
 
 class TailoringAgent:
-    def __init__(self, deps: AgentDeps | None = None, checkpointer: Any = None) -> None:
+    def __init__(self, deps: AgentDeps | None = None, checkpointer: Any = None, tracer: Tracer | None = None) -> None:
         self.deps = deps or AgentDeps()
         self.graph = build_graph(self.deps, checkpointer or InMemorySaver(serde=state_serializer()))
+        self.tracer = tracer or NullTracer()
 
     @staticmethod
     def _config(thread_id: str) -> dict[str, Any]:
@@ -63,22 +65,43 @@ class TailoringAgent:
                 return intr.value
         return None
 
-    def _result(self, thread_id: str, before: int) -> TurnResult:
+    def _run(self, inp: Any, trace: TurnTrace, watch: Stopwatch) -> None:
+        """Run the graph once, timing each node from the streamed updates."""
+        for chunk in self.graph.stream(inp, run_config(trace.thread_id, trace.kind), stream_mode="updates"):
+            ms = watch.lap()
+            for node in chunk:
+                if node != "__interrupt__":
+                    trace.nodes.append(NodeSpan(node, ms))
+
+    def _result(self, thread_id: str, before: int, trace: TurnTrace, tools_before: int,
+                watch: Stopwatch) -> TurnResult:
         values = self.state(thread_id)
         new = values.get("messages", [])[before:]
         pending = self.pending_approval(thread_id)
-        return TurnResult(replies=[m["content"] for m in new if m["role"] == "assistant"],
-                          awaiting_approval=pending is not None, approval_request=pending,
-                          order_id=values.get("order_id"), state=values)
+        result = TurnResult(replies=[m["content"] for m in new if m["role"] == "assistant"],
+                            awaiting_approval=pending is not None, approval_request=pending,
+                            order_id=values.get("order_id"), state=values)
+        trace.tool_calls = list(values.get("tool_calls", [])[tools_before:])
+        trace.replies = result.replies
+        trace.awaiting_approval = result.awaiting_approval
+        trace.order_id = result.order_id
+        trace.latency_ms = watch.total()
+        self.tracer.record(trace)
+        return result
+
+    def _tool_count(self, thread_id: str) -> int:
+        return len(self.state(thread_id).get("tool_calls", []) or [])
 
     def send(self, thread_id: str, text: str, image_path: str | None = None,
              customer_id: str | None = None) -> TurnResult:
-        config = self._config(thread_id)
         if self.pending_approval(thread_id) is not None:
             decision = read_decision(text)
             if decision is not None:
                 return self.approve(thread_id, decision, user_text=text)
-            self.graph.invoke(Command(resume={"approved": False, "comment": text}), config)
+        watch, trace = Stopwatch(), TurnTrace(thread_id, "message", text)
+        tools_before = self._tool_count(thread_id)
+        if self.pending_approval(thread_id) is not None:
+            self._run(Command(resume={"approved": False, "comment": text}), trace, watch)
 
         values = self.state(thread_id)
         before = len(values.get("messages", []))
@@ -90,17 +113,24 @@ class TailoringAgent:
             inp["design_check"] = None
         if customer_id:
             inp["customer_id"] = customer_id
-        self.graph.invoke(inp, config)
-        return self._result(thread_id, before)
+        try:
+            self._run(inp, trace, watch)
+        except Exception as exc:
+            trace.error = f"{type(exc).__name__}: {exc}"
+            trace.latency_ms = watch.total()
+            self.tracer.record(trace)
+            raise
+        return self._result(thread_id, before, trace, tools_before, watch)
 
     def approve(self, thread_id: str, approved: bool, comment: str | None = None,
                 user_text: str | None = None) -> TurnResult:
         """Resume a pending approval. Raises if nothing is waiting, so a stray call never places an order."""
         if self.pending_approval(thread_id) is None:
             raise LookupError(f"no order waiting for approval in thread {thread_id!r}")
-        config = self._config(thread_id)
+        watch, trace = Stopwatch(), TurnTrace(thread_id, "approval", user_text or comment)
         if user_text:
-            self.graph.update_state(config, {"messages": [{"role": "user", "content": user_text}]})
+            self.graph.update_state(self._config(thread_id), {"messages": [{"role": "user", "content": user_text}]})
         before = len(self.state(thread_id).get("messages", []))
-        self.graph.invoke(Command(resume={"approved": approved, "comment": comment}), config)
-        return self._result(thread_id, before)
+        tools_before = self._tool_count(thread_id)
+        self._run(Command(resume={"approved": approved, "comment": comment}), trace, watch)
+        return self._result(thread_id, before, trace, tools_before, watch)

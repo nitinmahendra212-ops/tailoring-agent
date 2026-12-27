@@ -1,0 +1,273 @@
+# Scripted conversations for offline evaluation (scripts/run_eval.py).
+# Each turn is a customer message ("user") or an explicit approval decision ("approve").
+# Per-turn checks: ask (field the agent should ask about next), quote (an approval request is shown).
+# expect: placed (order placed at the end), tools (tool names called, in any order), draft fields.
+today: 2026-12-23
+stub_designs:
+  branded_lehenga.jpg: {similarity: 0.91, level: high, needs_review: true, reasons: [close to a catalogue design]}
+profiles:
+  c_priya:
+    location: kukatpally
+    measurements: {blouse: {bust: 36, waist: 31, shoulder: 14.5, length: 15}}
+conversations:
+  - id: blouse_step_by_step
+    tags: [en, clarify]
+    turns:
+      - {user: blouse stitching please, ask: measurements}
+      - {user: bust 34 waist 30 shoulder 14 length 15, ask: deadline}
+      - {user: by 5 jan, ask: location}
+      - {user: I'm in Kondapur, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: blouse, deadline: 2027-01-05, location: kondapur}
+
+  - id: full_order_one_message
+    tags: [en]
+    turns:
+      - {user: "2 blouses, bust 34 waist 30 shoulder 14 length 15, need by 10 jan, madhapur", quote: true}
+      - {approve: true}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: blouse, quantity: 2, location: madhapur}
+
+  - id: saree_fall_no_measurements
+    tags: [en]
+    turns:
+      - {user: "saree fall by 2 jan, ameerpet", quote: true}
+      - {user: ok}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: saree_fall, location: ameerpet}
+
+  - id: customer_rejects_quote
+    tags: [en, approval]
+    turns:
+      - {user: "saree fall by 2 jan, ameerpet", quote: true}
+      - {user: "no"}
+    expect:
+      placed: false
+      tools: [parse_order, match_boutique, estimate_price]
+
+  - id: reject_then_change_quantity
+    tags: [en, approval]
+    turns:
+      - {user: "saree fall by 2 jan, ameerpet", quote: true}
+      - {user: make it 3 saree falls, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price, parse_order, match_boutique, estimate_price]
+      draft: {garment: saree_fall, quantity: 3}
+
+  - id: unclear_approval_does_not_place
+    tags: [en, approval]
+    turns:
+      - {user: "saree fall by 2 jan, ameerpet", quote: true}
+      - {user: hmm let me think about the price}
+    expect:
+      placed: false
+
+  - id: kurta_hinglish
+    tags: [hi+en]
+    turns:
+      - {user: "mujhe ek kurta silwana hai, bust 38 waist 34 hip 40 shoulder 16 length 42", ask: deadline}
+      - {user: agle somvar tak, ask: location}
+      - {user: gachibowli, quote: true}
+      - {user: haan}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: kurta, location: gachibowli}
+
+  - id: blouse_telugu_mix
+    tags: [te+en]
+    turns:
+      - {user: "naaku blouse kuttali, bust 34 waist 30 shoulder 14 length 15", ask: deadline}
+      - {user: 30 dec, ask: location}
+      - {user: kukatpally lo untanu, quote: true}
+      - {user: avunu}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: blouse, deadline: 2026-12-30, location: kukatpally}
+
+  - id: missing_core_measurements
+    tags: [en, clarify]
+    turns:
+      - {user: "blouse bust 34 waist 30, by 8 jan, ameerpet", ask: core_measurements}
+      - {user: shoulder 14 length 15, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: blouse, location: ameerpet}
+
+  - id: skip_core_measurements
+    tags: [en, clarify]
+    turns:
+      - {user: "kurta bust 38 waist 34, by 9 jan, madhapur", ask: core_measurements}
+      - {user: skip, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: kurta, location: madhapur}
+
+  - id: visit_shop_for_measurements
+    tags: [en, clarify]
+    turns:
+      - {user: I need a lehenga stitched, ask: measurements}
+      - {user: I'll visit the shop for measurements, ask: deadline}
+      - {user: by 20 jan, ask: location}
+      - {user: banjara hills, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: lehenga, location: banjara hills}
+
+  - id: same_as_last_time_with_profile
+    tags: [en, memory]
+    customer_id: c_priya
+    turns:
+      - {user: blouse please, ask: measurements}
+      - {user: same as last time, ask: deadline}
+      - {user: by 6 jan, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: blouse, location: kukatpally}
+
+  - id: alteration_take_in_waist
+    tags: [en, alteration]
+    turns:
+      - {user: "please take in the waist of my kurta by 1 inch, need it by 31 dec, gachibowli", quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+      draft: {garment: kurta, location: gachibowli}
+
+  - id: shorten_trousers
+    tags: [en, alteration]
+    turns:
+      - {user: "shorten my trousers by 2 inches", ask: deadline}
+      - {user: friday, ask: location}
+      - {user: abids, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: trousers, location: abids}
+
+  - id: garment_unclear_then_given
+    tags: [en, clarify]
+    turns:
+      - {user: hi I need something stitched, ask: garment}
+      - {user: a salwar, ask: measurements}
+      - {user: waist 30 hip 38 length 39, ask: deadline}
+      - {user: no rush, ask: location}
+      - {user: dilsukhnagar, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: salwar, location: dilsukhnagar}
+
+  - id: deadline_too_tight
+    tags: [en, clarify]
+    turns:
+      - {user: "lehenga, I'll visit for measurements, need it tomorrow, banjara hills", ask: deadline}
+      - {user: by 25 jan then, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: lehenga, deadline: 2027-01-25}
+
+  - id: unknown_area_reasked
+    tags: [en, clarify]
+    turns:
+      - {user: "blouse bust 34 waist 30 shoulder 14 length 15 by 5 jan", ask: location}
+      - {user: somewhere far away, ask: location}
+      - {user: ameerpet, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      draft: {garment: blouse, location: ameerpet}
+
+  - id: reference_photo_design_check
+    tags: [en, image]
+    turns:
+      - {user: "anarkali like this photo, bust 34 waist 30 shoulder 14 length 48, by 15 jan, madhapur", image: plain_anarkali.jpg, quote: true}
+      - {user: "yes"}
+    expect:
+      placed: true
+      tools: [parse_order, check_design, recommend_designs, match_boutique, estimate_price]
+      draft: {garment: anarkali}
+
+  - id: branded_design_flagged
+    tags: [en, image]
+    turns:
+      - {user: "lehenga like this one, I'll visit for measurements, by 30 jan, banjara hills", image: branded_lehenga.jpg, quote: true}
+      - {user: "no"}
+    expect:
+      placed: false
+      tools: [parse_order, check_design, recommend_designs, match_boutique, estimate_price]
+
+  - id: followup_after_placed
+    tags: [en]
+    turns:
+      - {user: "saree fall by 2 jan, ameerpet", quote: true}
+      - {user: "yes"}
+      - {user: "can you also add a petticoat?"}
+    expect:
+      placed: true
+      tools: [parse_order, match_boutique, estimate_price]
+
+  - id: shirt_cm_units
+    tags: [en]
+    turns:
+      - {user: "shirt chest 100cm shoulder 45cm length 75cm sleeve 62cm, need by 12 jan, gachibowli", quote: true}
+      - {user: confirm}
+    expect:
+      placed: true
+      draft: {garment: shirt, location: gachibowli}
+
+  - id: sherwani_hindi_dates
+    tags: [hi+en]
+    turns:
+      - {user: "sherwani chahiye shaadi ke liye, naap lena shop pe", ask: deadline}
+      - {user: 20 jan tak, ask: location}
+      - {user: charminar, quote: true}
+      - {user: haan}
+    expect:
+      placed: true
+      draft: {garment: sherwani, location: charminar}
+
+  - id: petticoat_quantity
+    tags: [en]
+    turns:
+      - {user: "3 petticoats waist 30 length 38, by 4 jan, kukatpally", quote: true}
+      - {user: go ahead}
+    expect:
+      placed: true
+      draft: {garment: petticoat, quantity: 3, location: kukatpally}
+
+  - id: stop_midway
+    tags: [en, clarify]
+    turns:
+      - {user: I want a dress, ask: measurements}
+      - {user: bust 34 waist 28 length 40, ask: deadline}
+    expect:
+      placed: false
+      tools: [parse_order]
+      draft: {garment: dress}
+
+  - id: approve_endpoint_reject_then_text
+    tags: [en, approval]
+    turns:
+      - {user: "churidar waist 28 hip 36 length 40, by 7 jan, secunderabad", quote: true}
+      - {approve: false}
+      - {user: "yes"}
+    expect:
+      placed: false
+      tools: [parse_order, match_boutique, estimate_price]

@@ -54,8 +54,18 @@ CHANGE_WORDS: dict[str, list[str]] = {
 RELATIVE_DAYS: dict[str, int] = {
     "today": 0, "aaj": 0, "ivala": 0, "tomorrow": 1, "tmrw": 1, "kal": 1, "repu": 1,
     "day after tomorrow": 2, "parso": 2, "ellundi": 2,
+    "next week": 7, "in a week": 7, "agle hafte": 7, "oka vaaram lo": 7,
 }
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+# Hindi and Telugu day names, same order as WEEKDAYS.
+WEEKDAY_WORDS: list[list[str]] = [
+    [day, day[:3], hi, te] for day, hi, te in zip(
+        WEEKDAYS,
+        ["somvar", "mangalvar", "budhvar", "guruvar", "shukravar", "shanivar", "ravivar"],
+        ["somavaram", "mangalavaram", "budhavaram", "guruvaram", "sukravaram", "shanivaram", "aadivaram"],
+        strict=True,
+    )
+]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 
 _NUM = r"(\d{1,3}(?:\.\d)?)"
@@ -104,8 +114,8 @@ def find_deadline(text: str, today: date) -> date | None:
     for phrase in sorted(RELATIVE_DAYS, key=len, reverse=True):
         if re.search(rf"\b{phrase}\b", text):
             return today + timedelta(days=RELATIVE_DAYS[phrase])
-    for i, day in enumerate(WEEKDAYS):
-        if re.search(rf"\b(?:{day}|{day[:3]})\b", text):
+    for i, words in enumerate(WEEKDAY_WORDS):
+        if re.search(rf"\b(?:{_alternation(words)})\b", text):
             return today + timedelta(days=(i - today.weekday() - 1) % 7 + 1)
     return None
 

@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from tailoring_agent import rules, slots
 from tailoring_agent.rules import find_garment
 from tailoring_agent.slots import CORE_FIELD, fill, missing_core, next_question
 from tailoring_agent.state import OrderDraft
@@ -86,3 +87,16 @@ def test_answer_can_fill_other_fields() -> None:
 def test_plural_garment_rule() -> None:
     assert find_garment("3 kurtis") == "kurta"
     assert find_garment("two dresses") == "dress"
+
+
+def test_measurement_source_phrases() -> None:
+    assert slots.measurement_source("Same as last time please") == "previous_order"
+    assert slots.measurement_source("naap lena shop pe") == "visit"
+    assert slots.measurement_source("bust 34") is None
+
+
+def test_hindi_and_telugu_weekdays() -> None:
+    wed = date(2026, 12, 23)
+    assert rules.find_deadline("agle somvar tak", wed) == date(2026, 12, 28)
+    assert rules.find_deadline("sukravaram lopala", wed) == date(2026, 12, 25)
+    assert rules.find_deadline("agle hafte", wed) == date(2026, 12, 30)

@@ -121,6 +121,10 @@ def build_graph(deps: AgentDeps | None = None, checkpointer: Any = None) -> Any:
             calls.append(_trace(result))
             if result.ok and result.output:
                 draft = draft.merge(result.output["draft"])
+            if not draft.measurements and draft.measurement_source is None:
+                source = slots.measurement_source(text)  # "I'll visit the shop" in the first message
+                if source:
+                    draft = draft.merge({"measurement_source": source})
         if draft.location is None and deps.areas:
             area = slots.match_area(text, deps.areas)
             if area:

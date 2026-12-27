@@ -128,3 +128,10 @@ def test_threads_are_isolated(thread: str) -> None:
     r = Runner(thread=thread)
     out = r.say("kurta")
     assert out["turns"] == 1 and len(out["messages"]) == 2
+
+
+def test_visit_in_first_message_skips_measurement_question() -> None:
+    r = Runner()
+    out = r.say("lehenga, I'll visit for measurements, by 30 jan, banjara hills")
+    assert out["draft"].measurement_source == "visit"
+    assert out["approval"] == "pending" and r.interrupted

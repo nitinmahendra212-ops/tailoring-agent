@@ -42,6 +42,16 @@ _VISIT = re.compile(r"\b(?:visit|come (?:to|by) the shop|come to shop|shop (?:aa
 _NO_RUSH = re.compile(r"\b(?:no rush|any ?time|not urgent|no hurry|koi jaldi nahi|tondara ledu)\b")
 
 
+def measurement_source(text: str) -> str | None:
+    """"previous_order" or "visit" when the customer says how measurements will be given."""
+    lowered = text.lower()
+    if _PREVIOUS.search(lowered):
+        return "previous_order"
+    if _VISIT.search(lowered):
+        return "visit"
+    return None
+
+
 @dataclass(frozen=True)
 class Question:
     field: str
@@ -122,10 +132,9 @@ def fill(draft: OrderDraft, field: str | None, answer: str, today: date,
     update = order_to_draft(rules.parse_message(answer, today))
 
     if field == "measurements" and "measurements" not in update:
-        if _PREVIOUS.search(text):
-            update["measurement_source"] = "previous_order"
-        elif _VISIT.search(text):
-            update["measurement_source"] = "visit"
+        source = measurement_source(text)
+        if source:
+            update["measurement_source"] = source
     elif field == "deadline" and "deadline" not in update and _NO_RUSH.search(text):
         update["deadline"] = (today + timedelta(days=NO_RUSH_DAYS)).isoformat()
         update["notes"] = "no rush"

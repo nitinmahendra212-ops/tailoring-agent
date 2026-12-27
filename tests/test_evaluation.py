@@ -115,3 +115,19 @@ def test_tool_prf_counts_repeats() -> None:
 def test_full_scripted_set_runs_offline() -> None:
     out = evaluate(load_conversations(CONVERSATIONS))
     assert out["summary"]["approval_violations"] == 0 and out["summary"]["errors"] == 0
+
+
+def test_run_eval_script_writes_json(tmp_path: Path) -> None:
+    import json
+    import runpy
+    import sys
+
+    out = tmp_path / "eval.json"
+    argv = sys.argv
+    sys.argv = ["run_eval.py", "--conversations", str(CONVERSATIONS), "--out", str(out)]
+    try:
+        runpy.run_path(str(CONVERSATIONS.parent.parent / "scripts" / "run_eval.py"), run_name="__main__")
+    finally:
+        sys.argv = argv
+    data = json.loads(out.read_text())
+    assert data["summary"]["n"] == len(data["conversations"])

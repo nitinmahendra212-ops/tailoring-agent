@@ -60,7 +60,7 @@ def agent_from_env() -> TailoringAgent:
 def create_app(agent: TailoringAgent | None = None, upload_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(title="tailoring-agent")
     app.state.agent = agent
-    uploads = Path(upload_dir or os.getenv("TA_UPLOADS", "data/uploads"))
+    uploads = Path(upload_dir) if upload_dir else Path(os.getenv("TA_UPLOADS", "data/uploads"))
 
     def get_agent() -> TailoringAgent:
         if app.state.agent is None:

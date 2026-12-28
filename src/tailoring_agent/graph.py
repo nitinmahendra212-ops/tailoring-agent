@@ -22,7 +22,7 @@ from langgraph.types import interrupt
 from tailoring_agent import slots
 from tailoring_agent.memory import ProfileStore, apply_profile
 from tailoring_agent.state import AgentState, Message, OrderDraft
-from tailoring_agent.tools import ToolRegistry, ToolResult
+from tailoring_agent.tools import Tool, ToolRegistry, ToolResult
 from tailoring_agent.tools.boutiques import BoutiqueMatcher, load_catalogue
 from tailoring_agent.tools.design_check import DesignCheckTool
 from tailoring_agent.tools.order_parser import OrderParserTool
@@ -40,6 +40,7 @@ def default_place_order(state: AgentState) -> str:
 
 def default_registry(offline: bool = True) -> ToolRegistry:
     """All tools; offline uses the local fallbacks and stubs, otherwise the service URLs from env."""
+    remote: list[Tool[Any, Any]]
     if offline:
         remote = [OrderParserTool(), DesignCheckTool(), RecommenderTool()]
     else:
@@ -200,8 +201,9 @@ def build_graph(deps: AgentDeps | None = None, checkpointer: Any = None) -> Any:
         return "propose" if state.get("quote") and state.get("pending_field") is None else "end"
 
     def propose(state: AgentState) -> dict[str, Any]:
-        return {"approval": "pending",
-                "messages": [_say(quote_summary(_draft(state), state["boutique"], state["quote"]))]}
+        boutique, q = state.get("boutique"), state.get("quote")
+        assert boutique and q, "route_quote only reaches propose with a boutique and a quote"
+        return {"approval": "pending", "messages": [_say(quote_summary(_draft(state), boutique, q))]}
 
     def approval(state: AgentState) -> dict[str, Any]:
         decision = interrupt({"kind": "approval", "draft": _draft(state).model_dump(mode="json"),
@@ -219,10 +221,12 @@ def build_graph(deps: AgentDeps | None = None, checkpointer: Any = None) -> Any:
         if state.get("approval") != "approved":
             raise ApprovalError("refusing to place an order without approval")
         order_id = deps.place_order(state)
-        if deps.profiles is not None and state.get("customer_id"):
-            deps.profiles.record_order(state["customer_id"], _draft(state), order_id)
+        customer_id = state.get("customer_id")
+        if deps.profiles is not None and customer_id:
+            deps.profiles.record_order(customer_id, _draft(state), order_id)
+        boutique = state.get("boutique") or {}
         return {"order_id": order_id,
-                "messages": [_say(f"Done! Your order {order_id} is placed with {state['boutique']['name']}.")]}
+                "messages": [_say(f"Done! Your order {order_id} is placed with {boutique.get('name', 'the boutique')}.")]}
 
     g = StateGraph(AgentState)
     for name, fn in [("intake", intake), ("followup", followup), ("parse", parse), ("clarify", clarify),

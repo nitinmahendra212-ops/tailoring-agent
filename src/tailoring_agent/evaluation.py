@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from tailoring_agent.agent import TailoringAgent, TurnResult, read_decision
 from tailoring_agent.graph import AgentDeps, default_registry
 from tailoring_agent.memory import CustomerProfile, ProfileStore
+from tailoring_agent.tools.base import Tool
 from tailoring_agent.tools.design_check import DesignCheckOutput, DesignCheckTool, StubDesignCheck
 
 
@@ -121,13 +122,19 @@ class ConversationResult:
 AgentFactory = Callable[[Conversation, ConversationSet], TailoringAgent]
 
 
-def default_agent_factory() -> AgentFactory:
-    """Offline agent with a fixed date, numbered order ids and canned design checks."""
+def default_agent_factory(parser: Tool[Any, Any] | None = None) -> AgentFactory:
+    """Offline agent with a fixed date, numbered order ids and canned design checks.
+
+    ``parser`` swaps in another ``parse_order`` implementation (a model or the parser service);
+    the same instance is shared by every conversation so its usage counters add up.
+    """
 
     def make(conv: Conversation, cset: ConversationSet) -> TailoringAgent:
         today = conv.today or cset.today
         registry = default_registry(offline=True)
         registry.replace(DesignCheckTool(stub=StubDesignCheck(cset.stub_designs)))
+        if parser is not None:
+            registry.replace(parser)
         profiles = ProfileStore()
         for cid, data in cset.profiles.items():
             profiles.upsert(CustomerProfile(cid, **data))

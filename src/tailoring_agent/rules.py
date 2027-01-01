@@ -67,6 +67,10 @@ WEEKDAY_WORDS: list[list[str]] = [
     )
 ]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september",
+               "october", "november", "december"]
+# Full name, 3-letter form or "sept"; a word boundary after it so "decent" is not December.
+_MONTH = r"(" + "|".join([*MONTH_NAMES, "sept", *MONTHS]) + r")\b"
 
 _NUM = r"(\d{1,3}(?:\.\d)?)"
 
@@ -105,12 +109,16 @@ def find_changes(text: str) -> list[dict[str, Any]]:
 
 
 def find_deadline(text: str, today: date) -> date | None:
-    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(" + "|".join(MONTHS) + r")[a-z]*\b", text)
-    if m:
-        return _next_date(today, int(m.group(1)), MONTHS.index(m.group(2)) + 1)
-    m = re.search(r"\b(\d{1,2})/(\d{1,2})\b", text)
-    if m:
-        return _next_date(today, int(m.group(1)), int(m.group(2)))
+    text = text.lower()
+    for m in re.finditer(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?" + _MONTH, text):
+        if d := _next_date(today, int(m.group(1)), _month_number(m.group(2))):
+            return d
+    for m in re.finditer(r"\b" + _MONTH + r"\s*(\d{1,2})(?:st|nd|rd|th)?\b(?![/.:]?\d)", text):
+        if d := _next_date(today, int(m.group(2)), _month_number(m.group(1))):
+            return d
+    for m in re.finditer(r"\b(\d{1,2})/(\d{1,2})\b", text):
+        if d := _next_date(today, int(m.group(1)), int(m.group(2))):
+            return d
     for phrase in sorted(RELATIVE_DAYS, key=len, reverse=True):
         if re.search(rf"\b{phrase}\b", text):
             return today + timedelta(days=RELATIVE_DAYS[phrase])
@@ -118,6 +126,10 @@ def find_deadline(text: str, today: date) -> date | None:
         if re.search(rf"\b(?:{_alternation(words)})\b", text):
             return today + timedelta(days=(i - today.weekday() - 1) % 7 + 1)
     return None
+
+
+def _month_number(word: str) -> int:
+    return MONTHS.index(word[:3]) + 1
 
 
 def _next_date(today: date, day: int, month: int) -> date | None:

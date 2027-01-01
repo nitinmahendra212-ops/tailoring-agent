@@ -48,6 +48,17 @@ def test_rule_deadlines(text, expected) -> None:
     assert rules.find_deadline(text, WED) == expected
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [("deliver jan 5", date(2027, 1, 5)), ("by January 3rd please", date(2027, 1, 3)),
+     ("before 5th of january", date(2027, 1, 5)), ("sept 2", date(2027, 9, 2)),
+     ("waist 30 decent fit by friday", date(2026, 12, 25)), ("need by 31 nov or kal", date(2026, 12, 24)),
+     ("31/11 or 2/1", date(2027, 1, 2))],
+)
+def test_rule_deadline_month_names(text, expected) -> None:
+    assert rules.find_deadline(text, WED) == expected
+
+
 def test_rule_quantity_changes_and_reference() -> None:
     order = rules.parse_message("3 kurti shorten and add lining, like this https://pin.it/Ab12", WED)
     assert order["quantity"] == 3

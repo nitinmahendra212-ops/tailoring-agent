@@ -133,11 +133,12 @@ def _month_number(word: str) -> int:
 
 
 def _next_date(today: date, day: int, month: int) -> date | None:
-    for year in (today.year, today.year + 1):
+    # Look up to four years ahead so 29 Feb rolls to the next leap year.
+    for year in range(today.year, today.year + 5):
         try:
             d = date(year, month, day)
         except ValueError:
-            return None
+            continue
         if d >= today:
             return d
     return None

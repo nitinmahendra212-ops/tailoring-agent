@@ -59,6 +59,12 @@ def test_rule_deadline_month_names(text, expected) -> None:
     assert rules.find_deadline(text, WED) == expected
 
 
+def test_rule_deadline_leap_day_rolls_to_leap_year() -> None:
+    assert rules.find_deadline("by 29 feb", WED) == date(2028, 2, 29)
+    assert rules.find_deadline("by 29 feb", date(2027, 3, 1)) == date(2028, 2, 29)
+    assert rules.find_deadline("30 feb", WED) is None
+
+
 def test_rule_quantity_changes_and_reference() -> None:
     order = rules.parse_message("3 kurti shorten and add lining, like this https://pin.it/Ab12", WED)
     assert order["quantity"] == 3
